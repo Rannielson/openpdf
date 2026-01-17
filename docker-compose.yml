@@ -1,0 +1,57 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: openpdf-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: openpdf
+    ports:
+      - "54320:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: openpdf-api
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/openpdf?schema=public
+      STORAGE_PATH: /app/storage/pdfs
+      LOG_LEVEL: info
+      # S3 Configuration
+      S3_ENDPOINT: https://fsn1.your-objectstorage.com
+      S3_REGION: fsn1
+      S3_ACCESS_KEY: XV6NWEWLKUAH5PRMA9O3
+      S3_SECRET_KEY: jui9HIC10Av6SMZONMoWRRq97ygCbiJoJICGYkw1
+      S3_BUCKET: atomossolucao
+      S3_CLIENT: proseg
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./backend/storage:/app/storage
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: openpdf-tunnel
+    command: tunnel --no-autoupdate --url http://api:3000
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  postgres_data:

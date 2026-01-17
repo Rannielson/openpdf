@@ -1,0 +1,59 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model ApiKey {
+  id         String    @id @default(uuid())
+  name       String
+  keyHash    String    @unique
+  scopes     String[]
+  isActive   Boolean   @default(true)
+  lastUsedAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@map("api_keys")
+}
+
+model PdfTemplate {
+  id                String   @id
+  name              String
+  subtitle          String?
+  logoUrl           String?
+  paperSize         String   @default("A4")
+  orientation       String   @default("portrait")
+  columnsCount      Int
+  columnsDefinition Json
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  documents PdfDocument[]
+
+  @@map("pdf_templates")
+}
+
+enum DocumentStatus {
+  PROCESSING
+  DONE
+  ERROR
+}
+
+model PdfDocument {
+  id         String         @id @default(uuid())
+  templateId String
+  payload    Json
+  pdfUrl     String?
+  status     DocumentStatus @default(PROCESSING)
+  errorMsg   String?
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+
+  template PdfTemplate @relation(fields: [templateId], references: [id])
+
+  @@map("pdf_documents")
+}

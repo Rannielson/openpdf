@@ -1,0 +1,55 @@
+version: '3.8'
+
+services:
+  api:
+    image: rannielson/openpdf:latest
+    networks:
+      - minha_rede
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      # ALTERE AQUI: Credenciais do PostgreSQL da sua VPS
+      DATABASE_URL: postgresql://postgres:6a31b0c912e754caf48d965c5cae3490@postgres:5432/openpdf?schema=public
+      STORAGE_PATH: /app/storage/pdfs
+      LOG_LEVEL: info
+      # S3 Configuration
+      S3_ENDPOINT: https://fsn1.your-objectstorage.com
+      S3_REGION: fsn1
+      S3_ACCESS_KEY: XV6NWEWLKUAH5PRMA9O3
+      S3_SECRET_KEY: jui9HIC10Av6SMZONMoWRRq97ygCbiJoJICGYkw1
+      S3_BUCKET: atomossolucao
+      S3_CLIENT: proseg
+    deploy:
+      replicas: 2
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+        max_attempts: 3
+      update_config:
+        parallelism: 1
+        delay: 10s
+      labels:
+        - "traefik.enable=true"
+        - "traefik.http.routers.openpdf.rule=Host(`openpdf.atomos.tech`)"
+        - "traefik.http.routers.openpdf.entrypoints=websecure"
+        - "traefik.http.routers.openpdf.tls=true"
+        - "traefik.http.routers.openpdf.tls.certresolver=letsencryptresolver"
+        - "traefik.http.services.openpdf.loadbalancer.server.port=3000"
+        - "traefik.docker.network=minha_rede"
+        # CORS Headers (opcional, mas bom ter para evitar problemas)
+        - "traefik.http.middlewares.openpdf-cors.headers.accessControlAllowMethods=GET,POST,PUT,DELETE,OPTIONS"
+        - "traefik.http.middlewares.openpdf-cors.headers.accessControlAllowOriginList=*"
+        - "traefik.http.middlewares.openpdf-cors.headers.accessControlAllowHeaders=Content-Type,Authorization,X-Requested-With"
+        - "traefik.http.middlewares.openpdf-cors.headers.accessControlAllowCredentials=true"
+        - "traefik.http.routers.openpdf.middlewares=openpdf-cors"
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://localhost:3000/health', (r) => process.exit(r.statusCode === 200 ? 0 : 1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+networks:
+  minha_rede:
+    external: true
+
